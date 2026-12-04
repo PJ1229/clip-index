@@ -28,6 +28,7 @@ class ScanStats:
     personal_dirs: list[str] = field(default_factory=list)
     failures: list[tuple[str, str]] = field(default_factory=list)
     analyzed_paths: list[str] = field(default_factory=list)
+    missing: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
 
 
@@ -107,6 +108,8 @@ def scan(
 
     videos, personal_dirs = discover(root)
     stats.personal_dirs = personal_dirs
+    if note_root is None or note_root == str(root):
+        stats.missing = missing_records(store, root, {rel for _full, rel in videos})
 
     clip = None
     if clip_requested(use_clip):
@@ -163,3 +166,26 @@ def scan(
         stats.analyzed += 1
         stats.analyzed_paths.append(rel)
     return stats
+
+
+def missing_records(store: IndexStore, root: Path, discovered: set[str]) -> list[str]:
+    """Indexed paths whose file is gone from ``root`` (moved, renamed or deleted).
+
+    Report only: the records stay in the index, because another tool may own
+    namespaces on them and a drive can come back with the files. Only paths
+    under the same root are compared; personal paths are never reported.
+    """
+    gone: list[str] = []
+    for rec in store.load_existing():
+        rel = rec.get("path")
+        if not isinstance(rel, str) or not rel or rel in discovered:
+            continue
+        if any(is_personal_segment(part) for part in rel.split("/")):
+            continue
+        try:
+            if os.path.lexists(root / rel):
+                continue
+        except OSError:
+            continue
+        gone.append(rel)
+    return sorted(gone)

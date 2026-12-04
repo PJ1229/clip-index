@@ -26,7 +26,7 @@ from clip_index.clip_model import (
     pick_best,
     pick_device,
 )
-from clip_index.schema import LIGHTING, SUBJECTS
+from clip_index.schema import LIGHTING, PIXEL_LIGHTING, SUBJECTS
 
 
 class NoFace:
@@ -194,7 +194,8 @@ def test_haar_loads_and_ignores_a_blank_frame():
 
 
 def test_clip_prompts_match_the_schema_and_stay_offline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    assert set(LIGHTING_PROMPTS) == set(LIGHTING)
+    assert set(LIGHTING_PROMPTS) == set(PIXEL_LIGHTING)
+    assert set(LIGHTING) == set(PIXEL_LIGHTING) | {"indoor"}
     assert set(SUBJECT_PROMPTS) == set(SUBJECTS)
     assert pick_best({"golden": 0.1, "day": 0.9}) == "day"
     assert pick_device(True, True) == "mps"

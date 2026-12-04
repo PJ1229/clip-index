@@ -10,7 +10,7 @@ Point it at a folder of camera media. It reads each video with `ffmpeg`, samples
 
 - project (the top-level folder) and whether the path looks graded (`graded`, `05_renders_proxies`)
 - subject (`person`, `scenery`, or `object`) and whether a face is visible
-- lighting (`golden`, `day`, `night`, `snow`, `overcast`) and brightness
+- lighting (`golden`, `day`, `night`, `snow`, `overcast`, or `indoor` for arena, rink, gym and pool footage) and brightness
 - camera motion (`static`, `handheld`, `pan`) from optical flow
 - up to three calm 2–3 second windows with no pan
 

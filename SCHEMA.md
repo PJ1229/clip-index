@@ -80,7 +80,7 @@ Rules for every writer:
 | `graded` | bool | True when any parent folder name contains `graded` or `renders_proxies`, case-insensitive. `05_renders_proxies` and `02_graded` match. The filename does not. `grades` and `proxies` do not. |
 | `subject` | string | `person`, `scenery`, or `object` |
 | `face_visible` | object | `{"visible": bool, "fraction": number}`. `fraction` is in `[0, 1]`, the share of sampled frames with at least one detected frontal face. `visible` is true when that count is at least one. |
-| `lighting` | string | `golden`, `day`, `night`, `snow`, or `overcast` |
+| `lighting` | string | `golden`, `day`, `night`, `snow`, `overcast`, or `indoor`. `indoor` is never a pixel guess: it is set when `autolog.sport` is an indoor code (IHM, BKW, VBW, ...), or, when autolog has no known code, when a parent folder name has an arena word (`hockey`, `basketball`, `volleyball`, `rink`, `arena`, `gym`, ...). An outdoor `autolog.sport` (SOW, FH, ...) vetoes the folder words. A scan relabels unchanged clips in place without decoding them, and reanalyzes a clip whose `indoor` label no longer matches its venue. |
 | `brightness` | number | mean Rec. 709 luma of the sampled frames, 0 to 1. `Y = (0.2126 R + 0.7152 G + 0.0722 B) / 255` |
 | `camera_motion` | string | `static`, `handheld`, or `pan` |
 | `calm_moments` | array | `[start, end]` pairs, seconds from the start of the file. Each pair is 2 to 3 seconds long. At most three, they do not overlap, and they are ordered by start time. Empty when none qualify, including when the clip is shorter than 2 seconds. |

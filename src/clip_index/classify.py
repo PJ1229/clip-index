@@ -16,7 +16,7 @@ from collections.abc import Iterable, Sequence
 import cv2
 import numpy as np
 
-from clip_index.schema import LIGHTING, SUBJECTS
+from clip_index.schema import PIXEL_LIGHTING, SUBJECTS
 
 # Tuned for the 320px-wide proxy. A tripod shot sits under STATIC_MAX;
 # a coherent translation above that is a pan; anything busier is handheld.
@@ -308,7 +308,7 @@ def classify_frames(
         light = None
         subject = None
         if use_clip and index % clip_stride == 0 and clip_used < 8:
-            light = _allowed(clip.lighting(frame), LIGHTING)
+            light = _allowed(clip.lighting(frame), PIXEL_LIGHTING)
             subject = _allowed(clip.subject(frame), SUBJECTS)
             clip_used += 1
         light_labels.append(light or label_lighting(features))

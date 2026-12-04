@@ -68,7 +68,7 @@ def build_parser() -> argparse.ArgumentParser:
     query_p = sub.add_parser("query", help="print clips that match social filters")
     query_p.add_argument("--index", type=Path, default=None, help="index directory")
     query_p.add_argument("--face", action="store_true", help="require a visible face")
-    query_p.add_argument("--lighting", choices=LIGHTING, help="golden, day, night, snow, or overcast")
+    query_p.add_argument("--lighting", choices=LIGHTING, help="golden, day, night, snow, overcast, or indoor")
     query_p.add_argument("--motion", choices=MOTION, help="static, handheld, or pan")
     query_p.add_argument("--min-brightness", type=float, dest="min_brightness", help="0 to 1")
     query_p.add_argument(
@@ -161,6 +161,7 @@ def format_scan(stats: ScanStats, index: Path, root: Path) -> str:
             lines.append(f"missing   ... and {len(stats.missing) - MISSING_SHOWN} more")
     lines.append(
         f"done analyzed={stats.analyzed} unchanged={stats.unchanged} "
-        f"failed={stats.failed} missing={len(stats.missing)} personal_dirs={len(stats.personal_dirs)}"
+        f"failed={stats.failed} relabeled={stats.relabeled} missing={len(stats.missing)} "
+        f"personal_dirs={len(stats.personal_dirs)}"
     )
     return "\n".join(lines)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import PurePosixPath
 
 from clip_index.schema import VIDEO_EXTENSIONS
@@ -43,5 +44,38 @@ def graded_from_path(rel_posix: str) -> bool:
     for part in parents:
         low = part.lower()
         if "graded" in low or "renders_proxies" in low:
+            return True
+    return False
+
+
+# AutoLog sport codes (um-autolog writes autolog.sport). A known indoor code
+# wins, and a known outdoor code vetoes folder names: a "hockey" folder can
+# hold soccer clips.
+INDOOR_SPORTS = frozenset({"IHM", "IHW", "BKM", "BKW", "VBM", "VBW", "WRM", "WRW", "GYM", "GYW", "SWM", "SWW"})
+OUTDOOR_SPORTS = frozenset({"SOM", "SOW", "FB", "FH", "XC", "XCM", "XCW", "BS", "SB", "GFM", "GFW", "ROW", "LAM", "LAW"})
+# Folder-name words for arena, rink, gym and pool footage. "hockey" is ice
+# hockey on this drive; field hockey clips carry FH from autolog and are vetoed.
+INDOOR_WORDS = frozenset({
+    "hockey", "basketball", "volleyball", "wrestling", "gymnastics", "swim", "swimming",
+    "rink", "arena", "gym", "natatorium", "yost", "crisler", "indoor", "indoors",
+})
+
+
+def indoor_venue(rel_posix: str, autolog: object = None) -> bool:
+    """True when the clip was shot in an arena, rink, gym or pool.
+
+    ``autolog["sport"]`` decides when it is a known code. Otherwise any word
+    of a parent folder name (split on non-alphanumerics, case-insensitive)
+    in INDOOR_WORDS counts. The filename does not.
+    """
+    sport = autolog.get("sport") if isinstance(autolog, dict) else None
+    if isinstance(sport, str):
+        code = sport.strip().upper()
+        if code in INDOOR_SPORTS:
+            return True
+        if code in OUTDOOR_SPORTS:
+            return False
+    for part in PurePosixPath(rel_posix).parts[:-1]:
+        if any(word in INDOOR_WORDS for word in re.split(r"[^a-z0-9]+", part.lower())):
             return True
     return False

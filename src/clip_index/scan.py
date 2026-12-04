@@ -13,9 +13,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from clip_index.analyze import analyze_clip
+from clip_index.classify import build_tags
 from clip_index.clip_model import ClipZeroShot, clip_requested
 from clip_index.media import ClipReadError
-from clip_index.paths import is_personal_segment, is_skipped_dir, is_video_filename
+from clip_index.paths import indoor_venue, is_personal_segment, is_skipped_dir, is_video_filename
 from clip_index.schema import MTIME_TOLERANCE, social_complete
 from clip_index.store import IndexStore, ScanError, file_unchanged
 
@@ -24,6 +25,7 @@ from clip_index.store import IndexStore, ScanError, file_unchanged
 class ScanStats:
     analyzed: int = 0
     unchanged: int = 0
+    relabeled: int = 0
     failed: int = 0
     personal_dirs: list[str] = field(default_factory=list)
     failures: list[tuple[str, str]] = field(default_factory=list)
@@ -134,8 +136,15 @@ def scan(
             and existing is not None
             and file_unchanged(existing, st.st_size, st.st_mtime)
             and social_complete(existing.get("social"))
+            and not _stale_indoor(existing, rel)
         ):
-            stats.unchanged += 1
+            social = dict(existing["social"])
+            if apply_venue_lighting(social, rel, existing.get("autolog")):
+                # Venue-only change: no decode, only this clip's social block.
+                store.update_path({**existing, "social": social})
+                stats.relabeled += 1
+            else:
+                stats.unchanged += 1
             continue
         try:
             incoming = analyzer(
@@ -162,10 +171,27 @@ def scan(
             stats.failed += 1
             stats.failures.append((rel, "file changed during read; will retry next scan"))
             continue
+        if isinstance(incoming.get("social"), dict):
+            apply_venue_lighting(incoming["social"], rel, existing.get("autolog") if existing else None)
         store.update_path(incoming)
         stats.analyzed += 1
         stats.analyzed_paths.append(rel)
     return stats
+
+
+def apply_venue_lighting(social: dict, rel: str, autolog: object = None) -> bool:
+    """Set ``lighting`` to ``indoor`` for arena/rink/gym clips. True if changed."""
+    if not indoor_venue(rel, autolog) or social.get("lighting") == "indoor":
+        return False
+    social["lighting"] = "indoor"
+    social["tags"] = build_tags(social)
+    return True
+
+
+def _stale_indoor(existing: dict, rel: str) -> bool:
+    """An ``indoor`` label whose venue no longer says indoor needs the pixel label back."""
+    social = existing.get("social") or {}
+    return social.get("lighting") == "indoor" and not indoor_venue(rel, existing.get("autolog"))
 
 
 def missing_records(store: IndexStore, root: Path, discovered: set[str]) -> list[str]:

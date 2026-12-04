@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from clip_index.schema import LIGHTING, SUBJECTS
+from clip_index.schema import PIXEL_LIGHTING, SUBJECTS
 
 # Prompts are fixed so a local checkpoint is scored the same way every run.
 LIGHTING_PROMPTS: dict[str, str] = {
@@ -132,7 +132,7 @@ class ClipZeroShot:
         return True
 
     def lighting(self, rgb) -> str | None:
-        return self._rank(rgb, LIGHTING_PROMPTS, LIGHTING)
+        return self._rank(rgb, LIGHTING_PROMPTS, PIXEL_LIGHTING)
 
     def subject(self, rgb) -> str | None:
         return self._rank(rgb, SUBJECT_PROMPTS, SUBJECTS)

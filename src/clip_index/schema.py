@@ -29,7 +29,12 @@ SOCIAL_FIELDS = (
     "tags",
 )
 
-LIGHTING = ("golden", "day", "night", "snow", "overcast")
+# Labels the pixel classifier (and the optional CLIP model) can choose.
+PIXEL_LIGHTING = ("golden", "day", "night", "snow", "overcast")
+# "indoor" is never a pixel guess: arena light is flat and low-saturation, so
+# rinks and courts all read as "overcast" (or "snow" on bright ice). It is set
+# from the venue (autolog sport, else folder names); see paths.indoor_venue.
+LIGHTING = PIXEL_LIGHTING + ("indoor",)
 MOTION = ("static", "handheld", "pan")
 SUBJECTS = ("person", "scenery", "object")
 

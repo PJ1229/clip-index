@@ -145,6 +145,53 @@ def test_scan_skips_personal_is_incremental_and_preserves_namespaces(tmp_path: P
     assert reloaded["December/keep.mov"]["autolog"]["note"] == "keep me"
 
 
+def test_indoor_lighting_from_venue_without_reanalysis(tmp_path: Path):
+    root = tmp_path / "Drive"
+    for folder in ("insta360/umich-hockey", "um-athletics/hockey", "December"):
+        (root / folder).mkdir(parents=True)
+    rink = root / "insta360/umich-hockey/rink.mov"
+    misfiled = root / "um-athletics/hockey/soccer.mov"
+    outside = root / "December/day.mov"
+    for clip in (rink, misfiled, outside):
+        clip.write_bytes(clip.name.encode())
+
+    index = tmp_path / "index"
+    calls: list[str] = []
+    first = scan(root, index, analyzer=_analyzer(calls))
+    assert first.analyzed == 3
+    store = IndexStore(index, scan_root=root)
+    rows = {row["path"]: row for row in store.load_existing()}
+    assert rows["insta360/umich-hockey/rink.mov"]["social"]["lighting"] == "indoor"
+    assert rows["insta360/umich-hockey/rink.mov"]["social"]["tags"][0] == "indoor"
+    assert "day" not in rows["insta360/umich-hockey/rink.mov"]["social"]["tags"]
+    assert rows["um-athletics/hockey/soccer.mov"]["social"]["lighting"] == "indoor"
+    assert rows["December/day.mov"]["social"]["lighting"] == "day"
+
+    # Lines written before the indoor label existed get it without a decode.
+    legacy = rows["insta360/umich-hockey/rink.mov"]
+    legacy["social"]["lighting"] = "overcast"
+    legacy["social"]["tags"] = ["overcast", "static", "scenery", "calm"]
+    # autolog later says the misfiled clip is soccer: indoor is stale.
+    rows["um-athletics/hockey/soccer.mov"]["autolog"] = {"sport": "SOW"}
+    store.path.write_text("".join(json.dumps(r) + "\n" for r in rows.values()), encoding="utf-8")
+
+    calls.clear()
+    second = scan(root, index, analyzer=_analyzer(calls))
+    assert calls == ["um-athletics/hockey/soccer.mov"]
+    assert (second.relabeled, second.analyzed, second.unchanged) == (1, 1, 1)
+    rows = {row["path"]: row for row in store.load_existing()}
+    assert rows["insta360/umich-hockey/rink.mov"]["social"]["lighting"] == "indoor"
+    assert rows["insta360/umich-hockey/rink.mov"]["social"]["tags"] == ["indoor", "static", "scenery", "calm"]
+    assert rows["um-athletics/hockey/soccer.mov"]["social"]["lighting"] == "day"
+    assert rows["um-athletics/hockey/soccer.mov"]["autolog"] == {"sport": "SOW"}
+    assert social_complete(rows["insta360/umich-hockey/rink.mov"]["social"])
+
+    calls.clear()
+    third = scan(root, index, analyzer=_analyzer(calls))
+    assert calls == []
+    assert (third.relabeled, third.analyzed, third.unchanged) == (0, 0, 3)
+
+
 def test_scan_reports_missing_records_and_keeps_them(tmp_path: Path):
     from clip_index.cli import format_scan
 

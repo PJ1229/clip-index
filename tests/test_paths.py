@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from clip_index.paths import graded_from_path, is_video_filename, project_name
+from clip_index.paths import graded_from_path, indoor_venue, is_video_filename, project_name
 from clip_index.scan import discover
 
 
@@ -55,3 +55,25 @@ def test_discover_skips_personal_hidden_and_symlinks(tmp_path: Path):
         "Décembre/prise.mkv",
     ]
     assert personal == ["December/Personal", "personal"]
+
+
+def test_indoor_venue_from_folder_words():
+    assert indoor_venue("insta360/umich-hockey/01_raw_footage/A001.mov")
+    assert indoor_venue("um-athletics/Basketball_BKW/clip.mp4")
+    assert indoor_venue("um-athletics/yost/clip.mp4")
+    assert not indoor_venue("um-athletics/soccer/01_raw_footage/clip.mp4")
+    # The filename does not count, and words must match whole.
+    assert not indoor_venue("December/hockey.mov")
+    assert not indoor_venue("December/gymkhana/clip.mov")
+    assert not indoor_venue("clip.mov")
+
+
+def test_indoor_venue_prefers_autolog_sport():
+    assert not indoor_venue("um-athletics/hockey/01_raw_footage/c.mov", {"sport": "SOW"})
+    assert not indoor_venue("um-athletics/hockey/c.mov", {"sport": "fh"})
+    assert indoor_venue("um-athletics/misc/c.mov", {"sport": "IHM"})
+    assert indoor_venue("um-athletics/misc/c.mov", {"sport": "VBW"})
+    # Unknown or missing codes fall back to folder words.
+    assert indoor_venue("insta360/umich-hockey/c.mov", {"sport": "TNM"})
+    assert indoor_venue("insta360/umich-hockey/c.mov", {"sport": None})
+    assert not indoor_venue("December/c.mov", "IHM")

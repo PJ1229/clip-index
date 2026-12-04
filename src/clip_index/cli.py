@@ -134,6 +134,9 @@ def _cmd_query(args: argparse.Namespace) -> int:
     return 0
 
 
+MISSING_SHOWN = 10
+
+
 def format_scan(stats: ScanStats, index: Path, root: Path) -> str:
     lines = [
         f"index: {index}",
@@ -147,8 +150,18 @@ def format_scan(stats: ScanStats, index: Path, root: Path) -> str:
         lines.append(f"failed    {rel}  {reason}")
     for directory in stats.personal_dirs:
         lines.append(f"skipped   personal directory {directory}")
+    if stats.missing:
+        lines.append(
+            f"missing   {len(stats.missing)} indexed clip(s) are no longer under this root "
+            "(moved, renamed or deleted); their records were kept"
+        )
+        for rel in stats.missing[:MISSING_SHOWN]:
+            lines.append(f"missing   {rel}")
+        if len(stats.missing) > MISSING_SHOWN:
+            lines.append(f"missing   ... and {len(stats.missing) - MISSING_SHOWN} more")
     lines.append(
         f"done analyzed={stats.analyzed} unchanged={stats.unchanged} "
-        f"failed={stats.failed} relabeled={stats.relabeled} personal_dirs={len(stats.personal_dirs)}"
+        f"failed={stats.failed} relabeled={stats.relabeled} missing={len(stats.missing)} "
+        f"personal_dirs={len(stats.personal_dirs)}"
     )
     return "\n".join(lines)

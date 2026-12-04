@@ -192,6 +192,49 @@ def test_indoor_lighting_from_venue_without_reanalysis(tmp_path: Path):
     assert (third.relabeled, third.analyzed, third.unchanged) == (0, 0, 3)
 
 
+def test_scan_reports_missing_records_and_keeps_them(tmp_path: Path):
+    from clip_index.cli import format_scan
+
+    root = tmp_path / "Drive"
+    (root / "December").mkdir(parents=True)
+    (root / "December" / "here.mov").write_bytes(b"here")
+    index = tmp_path / "index"
+    calls: list[str] = []
+    scan(root, index, analyzer=_analyzer(calls))
+    store = IndexStore(index, scan_root=root)
+    rows = store.load_existing()
+    gone = dict(rows[0], path="December/moved.mov")
+    secret = dict(rows[0], path="personal/secret.mov")
+    gone["autolog"] = {"sport": "IHM"}
+    store.path.write_text("".join(json.dumps(r) + "\n" for r in rows + [gone, secret]), encoding="utf-8")
+    before = store.path.read_bytes()
+
+    stats = scan(root, index, analyzer=_analyzer(calls))
+    assert stats.missing == ["December/moved.mov"]
+    assert stats.unchanged == 1
+    assert store.path.read_bytes() == before  # report only: nothing dropped or rewritten
+    text = format_scan(stats, index, root)
+    assert "missing   1 indexed clip(s) are no longer under this root" in text
+    assert "missing   December/moved.mov" in text
+    assert "missing=1" in text
+    assert "secret" not in text
+
+    # A different root uses different relative keys: no false "missing" report.
+    other = tmp_path / "Other"
+    other.mkdir()
+    assert scan(other, index, analyzer=_analyzer(calls)).missing == []
+
+
+def test_format_scan_caps_missing_lines(tmp_path: Path):
+    from clip_index.cli import MISSING_SHOWN, format_scan
+    from clip_index.scan import ScanStats
+
+    stats = ScanStats(missing=[f"a/{i:02d}.mov" for i in range(MISSING_SHOWN + 5)])
+    text = format_scan(stats, tmp_path / "index", tmp_path)
+    assert text.count("\nmissing   a/") == MISSING_SHOWN
+    assert "missing   ... and 5 more" in text
+
+
 def test_failed_clip_is_retried_and_root_named_personal_is_skipped(tmp_path: Path):
     root = tmp_path / "drive"
     (root / "December").mkdir(parents=True)
